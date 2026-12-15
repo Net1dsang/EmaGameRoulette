@@ -1,0 +1,2491 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ema Game Roulette — Roue de soirée interactive</title>
+  <meta name="description" content="Application web standalone de roulette interactive entre joueurs avec secteurs configurables (libellé et occurrences) et gestion du tour par tour." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23d9a441' stroke='%231a130b' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%231a130b' stroke-width='3.5'/%3E%3Cpath d='M32 12v40M12 32h40M18 18l28 28M46 18L18 46' stroke='%231a130b' stroke-width='3'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-base: #110e0f;
+      --bg-spotlight: #23191b;
+      --surface: #191416;
+      --surface-elevated: #221b1e;
+      --surface-hover: #2a2125;
+      --border-subtle: rgba(236, 212, 174, 0.11);
+      --border-strong: rgba(236, 212, 174, 0.24);
+      --text-primary: #f6efe6;
+      --text-secondary: #b0a296;
+      --text-muted: #7e7168;
+      --gold: #d9a441;
+      --gold-light: #e9bb62;
+      --gold-ink: #1a130b;
+      --danger: #d9534f;
+      --danger-soft: rgba(217, 83, 79, 0.14);
+      --success: #3e9e75;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-panel: 0 18px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 215, 0.05);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-display: "Georgia", "Iowan Old Style", "Palatino Linotype", serif;
+      --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      --transition-med: 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        radial-gradient(ellipse 75% 65% at 50% 44%, var(--bg-spotlight) 0%, var(--bg-base) 74%);
+      background-attachment: fixed;
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    /* Subtle physical grain overlay */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    /* Top Header */
+    .app-header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(17, 14, 15, 0.72);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #f1ca78, #b57b24 75%);
+      display: grid;
+      place-items: center;
+      color: var(--gold-ink);
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.86rem;
+      font-weight: 500;
+      transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .icon-btn[aria-pressed="true"] {
+      background: rgba(217, 164, 65, 0.14);
+      border-color: rgba(217, 164, 65, 0.42);
+      color: var(--gold-light);
+    }
+
+    .mobile-drawer-btn {
+      display: none;
+    }
+
+    .badge-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(246, 239, 230, 0.1);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Workspace Layout */
+    .app-main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr) 340px;
+      gap: 20px;
+      padding: 20px 24px 24px;
+      max-width: 1560px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    body.focus-mode .app-main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.focus-mode .side-panel {
+      display: none;
+    }
+
+    /* Side Panels */
+    .side-panel {
+      position: relative;
+      z-index: 1;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-panel);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 108px);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .panel-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .panel-close-btn {
+      display: none;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      background: var(--surface-elevated);
+    }
+
+    .panel-body {
+      padding: 13px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(236, 212, 174, 0.2) transparent;
+    }
+
+    .panel-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: rgba(0, 0, 0, 0.16);
+      flex-shrink: 0;
+    }
+
+    /* Forms & Inputs */
+    .inline-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background: #120f10;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 0.92rem;
+      transition: border-color var(--transition-fast), background var(--transition-fast);
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .text-input:focus {
+      border-color: var(--gold);
+      background: #0e0c0d;
+      outline: none;
+    }
+
+    .btn-primary {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(180deg, var(--gold-light), var(--gold));
+      color: var(--gold-ink);
+      font-weight: 650;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+      transition: filter var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-weight: 550;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+    }
+
+    /* Player List */
+    .player-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .player-item.is-active {
+      background: rgba(217, 164, 65, 0.12);
+      border-color: rgba(217, 164, 65, 0.55);
+    }
+
+    .player-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: #fff;
+      flex-shrink: 0;
+      text-transform: uppercase;
+      box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .player-info {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .player-name {
+      display: block;
+      font-weight: 600;
+      font-size: 0.93rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .turn-tag {
+      color: var(--gold-light);
+      font-weight: 600;
+    }
+
+    .player-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .small-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .small-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+
+    .small-icon-btn.danger:hover {
+      background: var(--danger-soft);
+      color: #f08a86;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 12px;
+      border-radius: 12px;
+      border: 1px dashed var(--border-strong);
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .empty-state p {
+      margin: 0;
+    }
+
+    /* Sector Editor */
+    .sector-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sector-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sector-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-swatch-wrap {
+      position: relative;
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .color-swatch-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .color-swatch-visual {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2);
+      pointer-events: none;
+    }
+
+    .sector-label-input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 7px;
+      background: #120f10;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 0.88rem;
+      letter-spacing: 0.01em;
+    }
+
+    .sector-label-input:focus {
+      border-color: var(--gold);
+      outline: none;
+    }
+
+    .sector-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-left: 34px;
+    }
+
+    .sector-odds {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      background: #120f10;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .stepper-btn {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 1rem;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .stepper-btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      color: var(--text-primary);
+    }
+
+    .stepper-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .stepper-input {
+      width: 38px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      text-align: center;
+      color: var(--text-primary);
+      font-size: 0.86rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+    }
+
+    .stepper-input::-webkit-outer-spin-button,
+    .stepper-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .stepper-input:focus {
+      outline: none;
+      background: rgba(217, 164, 65, 0.12);
+    }
+
+    .add-sector-box {
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .add-sector-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .add-sector-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .count-mini-input {
+      width: 58px;
+      height: 38px;
+      padding: 0 8px;
+      text-align: center;
+      border-radius: var(--radius-sm);
+      background: #120f10;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .count-mini-input:focus {
+      border-color: var(--gold);
+      outline: none;
+    }
+
+    /* Center Stage */
+    .wheel-stage {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 16px;
+      padding: 4px 8px 16px;
+      min-width: 0;
+    }
+
+    .turn-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      min-height: 60px;
+      justify-content: center;
+    }
+
+    .turn-eyebrow {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--gold);
+      font-weight: 650;
+    }
+
+    .turn-player-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .turn-player-name {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.6vw, 2.15rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .turn-sub {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    /* Wheel Container */
+    .wheel-shell {
+      position: relative;
+      width: min(74vw, 550px, calc(100dvh - 268px));
+      min-width: 260px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body.focus-mode .wheel-shell {
+      width: min(84vw, 680px, calc(100dvh - 205px));
+    }
+
+    .wheel-canvas-btn {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      padding: 0;
+      display: block;
+      transition: transform var(--transition-fast);
+    }
+
+    .wheel-canvas-btn:hover:not(:disabled) {
+      transform: scale(1.012);
+    }
+
+    .wheel-canvas-btn:active:not(:disabled) {
+      transform: scale(0.992);
+    }
+
+    .wheel-canvas-btn:disabled {
+      cursor: default;
+    }
+
+    #rouletteCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 24px 44px rgba(0, 0, 0, 0.65));
+    }
+
+    /* Hint & History under wheel */
+    .stage-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .spin-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .spin-hint {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .history-strip {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 2px;
+      scrollbar-width: none;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .history-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .history-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .history-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .history-chip strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Result Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(9, 7, 8, 0.76);
+      backdrop-filter: blur(8px);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .result-card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 28px 26px 24px;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 240, 215, 0.08);
+      transform: translateY(16px) scale(0.96);
+      transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1);
+      overflow: hidden;
+    }
+
+    .modal-backdrop.is-open .result-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .result-accent-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: var(--gold);
+    }
+
+    .result-player {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .result-player strong {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .result-action-box {
+      margin: 8px 0 18px;
+      padding: 22px 16px;
+      border-radius: 16px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .result-action-label {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.9rem, 5vw, 2.65rem);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.15;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .result-instruction {
+      margin: 10px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .result-next-preview {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .result-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .result-actions .btn-primary {
+      height: 46px;
+      font-size: 0.98rem;
+      width: 100%;
+    }
+
+    .result-actions .btn-secondary {
+      width: 100%;
+    }
+
+    /* Confetti Canvas */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 80;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Drawer Backdrop (Mobile / Tablet) */
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(9, 7, 8, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    .drawer-backdrop.is-open {
+      display: block;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1120px) {
+      .app-main {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px 16px 24px;
+      }
+
+      .mobile-drawer-btn {
+        display: inline-flex;
+      }
+
+      #focusModeBtn {
+        display: none;
+      }
+
+      .side-panel {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(360px, 92vw);
+        max-height: 100dvh;
+        border-radius: 0;
+        transition: transform var(--transition-med);
+      }
+
+      body.focus-mode .side-panel {
+        display: flex;
+      }
+
+      #playersPanel {
+        left: 0;
+        transform: translateX(-104%);
+      }
+
+      #sectorsPanel {
+        right: 0;
+        transform: translateX(104%);
+      }
+
+      .side-panel.is-open {
+        transform: translateX(0) !important;
+      }
+
+      .panel-close-btn {
+        display: inline-flex;
+      }
+
+      .wheel-shell {
+        width: min(86vw, 520px, calc(100dvh - 235px));
+      }
+    }
+
+    @media (max-width: 540px) {
+      .app-header {
+        padding: 12px 14px;
+      }
+
+      .brand h1 {
+        font-size: 1.02rem;
+      }
+
+      .icon-btn {
+        padding: 0 9px;
+        font-size: 0.8rem;
+      }
+
+      .icon-btn .btn-label-hide-xs {
+        display: none;
+      }
+
+      .wheel-shell {
+        width: min(92vw, 420px, calc(100dvh - 235px));
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"></path>
+        </svg>
+      </div>
+      <h1>Ema Game Roulette</h1>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" id="openPlayersBtn" class="icon-btn mobile-drawer-btn" aria-controls="playersPanel">
+        <span>Joueurs</span>
+        <span id="mobilePlayersCount" class="badge-count">0</span>
+      </button>
+      <button type="button" id="openSectorsBtn" class="icon-btn mobile-drawer-btn" aria-controls="sectorsPanel">
+        <span>Secteurs</span>
+        <span id="mobileSectorsCount" class="badge-count">8</span>
+      </button>
+      <button type="button" id="focusModeBtn" class="icon-btn" aria-pressed="false" title="Afficher la roue en grand format">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+        </svg>
+        <span class="btn-label-hide-xs">Mode focus</span>
+      </button>
+      <button type="button" id="soundToggleBtn" class="icon-btn" aria-pressed="true" title="Activer ou couper les sons">
+        <svg id="soundIconOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="soundIconOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <span class="btn-label-hide-xs" id="soundToggleLabel">Son</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+  <main class="app-main">
+    <!-- Left Panel: Players -->
+    <aside id="playersPanel" class="side-panel" aria-label="Gestion des joueurs">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h2>Joueurs</h2>
+          <span id="playersCountBadge" class="badge-count">0</span>
+        </div>
+        <button type="button" class="panel-close-btn" data-close-drawer aria-label="Fermer le panneau joueurs">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="panel-body">
+        <form id="addPlayerForm" class="inline-form" autocomplete="off">
+          <input
+            type="text"
+            id="playerNameInput"
+            class="text-input"
+            placeholder="Prénom du joueur…"
+            maxlength="24"
+            aria-label="Nom du nouveau joueur"
+          />
+          <button type="submit" id="addPlayerSubmitBtn" class="btn-primary">Ajouter</button>
+        </form>
+
+        <div id="playersEmptyState" class="empty-state">
+          <p>Ajoutez les participants pour lancer la partie à tour de rôle.</p>
+          <button type="button" id="addSamplePlayersBtn" class="btn-ghost">+ Ajouter des joueurs d'exemple</button>
+        </div>
+
+        <ul id="playerList" class="player-list" aria-live="polite"></ul>
+      </div>
+
+      <div class="panel-footer">
+        <span id="turnOrderSummary">En attente de joueurs</span>
+        <button type="button" id="shufflePlayersBtn" class="btn-ghost" title="Mélanger l'ordre de passage" style="display:none;">Mélanger</button>
+      </div>
+    </aside>
+
+    <!-- Center Stage: Roulette Wheel -->
+    <section class="wheel-stage" aria-label="Roulette principale">
+      <div class="turn-banner" aria-live="polite">
+        <span id="turnEyebrow" class="turn-eyebrow">Prêt à jouer</span>
+        <div class="turn-player-row">
+          <span id="turnPlayerName" class="turn-player-name">Déclarez vos joueurs</span>
+        </div>
+        <span id="turnSubtext" class="turn-sub">Ajoutez au moins un joueur pour commencer à tourner la roue</span>
+      </div>
+
+      <div class="wheel-shell">
+        <button
+          type="button"
+          id="spinWheelBtn"
+          class="wheel-canvas-btn"
+          aria-label="Lancer la roulette"
+        >
+          <canvas id="rouletteCanvas" width="900" height="900"></canvas>
+        </button>
+      </div>
+
+      <div class="stage-footer">
+        <div class="spin-cta-row">
+          <span id="spinHintText" class="spin-hint">Cliquez sur la roulette au centre pour lancer (ou appuyez sur Espace)</span>
+        </div>
+        <div id="historyStrip" class="history-strip" aria-label="Derniers tirages"></div>
+      </div>
+    </section>
+
+    <!-- Right Panel: Configurable Sectors -->
+    <aside id="sectorsPanel" class="side-panel" aria-label="Configuration des secteurs">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h2>Secteurs</h2>
+          <span id="totalSlicesBadge" class="badge-count">8</span>
+        </div>
+        <button type="button" class="panel-close-btn" data-close-drawer aria-label="Fermer le panneau secteurs">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="panel-body">
+        <div id="sectorList" class="sector-list"></div>
+
+        <form id="addSectorForm" class="add-sector-box" autocomplete="off">
+          <span class="add-sector-label">Ajouter un secteur</span>
+          <div class="add-sector-row">
+            <input
+              type="text"
+              id="newSectorLabelInput"
+              class="text-input"
+              placeholder="Libellé (ex: DARE)"
+              maxlength="24"
+              aria-label="Libellé du nouveau secteur"
+            />
+            <input
+              type="number"
+              id="newSectorCountInput"
+              class="count-mini-input"
+              min="1"
+              max="20"
+              value="2"
+              title="Nombre d'occurrences sur la roue"
+              aria-label="Nombre d'occurrences"
+            />
+            <button type="submit" id="addSectorSubmitBtn" class="btn-primary">+</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel-footer">
+        <span id="sectorFooterInfo">8 cases sur la roue</span>
+        <button type="button" id="resetSectorsBtn" class="btn-ghost" title="Rétablir SHOT, STRIP, KISS, TOUCH NIPPLE">Réinitialiser</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Result Overlay Modal -->
+  <div id="resultModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resultActionLabel">
+    <canvas id="confettiCanvas"></canvas>
+    <div class="result-card">
+      <div id="resultAccentBar" class="result-accent-bar"></div>
+      <div class="result-player">
+        <span id="resultPlayerAvatar" class="player-avatar" style="width:24px;height:24px;font-size:0.72rem;"></span>
+        <span><strong id="resultPlayerName">Joueur</strong> doit effectuer :</span>
+      </div>
+      <div class="result-action-box">
+        <h2 id="resultActionLabel" class="result-action-label">SHOT</h2>
+        <p id="resultInstruction" class="result-instruction">Accomplis le gage avant de passer au tour suivant.</p>
+      </div>
+      <div id="resultNextPreview" class="result-next-preview"></div>
+      <div class="result-actions">
+        <button type="button" id="confirmTurnBtn" class="btn-primary">Action effectuée — Tour suivant →</button>
+        <button type="button" id="respinBtn" class="btn-secondary">Relancer pour ce joueur</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "ema_game_roulette_state_v1";
+
+      const DEFAULT_SECTORS = [
+        { id: "sec_shot", label: "SHOT", count: 2, color: "#c44d2b" },
+        { id: "sec_strip", label: "STRIP", count: 2, color: "#9e2438" },
+        { id: "sec_kiss", label: "KISS", count: 2, color: "#c94b63" },
+        { id: "sec_touch", label: "TOUCH NIPPLE", count: 2, color: "#1d6f6a" }
+      ];
+
+      const SECTOR_PALETTE = [
+        "#c44d2b", "#9e2438", "#c94b63", "#1d6f6a",
+        "#b5832b", "#2c5985", "#7a4928", "#486e3c",
+        "#8a2e46", "#b85c38", "#2d6a62", "#9e6b2b"
+      ];
+
+      const AVATAR_COLORS = [
+        "#c44d2b", "#2c6e69", "#b57d28", "#a8324a",
+        "#365d85", "#8a4b2a", "#4b7542", "#9e3a59"
+      ];
+
+      // Application State
+      let state = {
+        players: [],
+        currentPlayerIndex: 0,
+        sectors: DEFAULT_SECTORS.map(s => ({ ...s })),
+        history: [],
+        soundEnabled: true
+      };
+
+      // Wheel Physics State
+      let expandedSlices = [];
+      let wheelRotation = 0; // radians
+      let isSpinning = false;
+      let winningSliceIndex = -1;
+      let highlightPulse = 0;
+      let pointerAngle = 0; // radians deflection for tick animation
+      let pointerVelocity = 0;
+      let lastTickSlice = -1;
+      let audioCtx = null;
+
+      // DOM References
+      const els = {
+        canvas: document.getElementById("rouletteCanvas"),
+        spinWheelBtn: document.getElementById("spinWheelBtn"),
+        confettiCanvas: document.getElementById("confettiCanvas"),
+        // Header
+        openPlayersBtn: document.getElementById("openPlayersBtn"),
+        openSectorsBtn: document.getElementById("openSectorsBtn"),
+        mobilePlayersCount: document.getElementById("mobilePlayersCount"),
+        mobileSectorsCount: document.getElementById("mobileSectorsCount"),
+        focusModeBtn: document.getElementById("focusModeBtn"),
+        soundToggleBtn: document.getElementById("soundToggleBtn"),
+        soundIconOn: document.getElementById("soundIconOn"),
+        soundIconOff: document.getElementById("soundIconOff"),
+        drawerBackdrop: document.getElementById("drawerBackdrop"),
+        // Players panel
+        playersPanel: document.getElementById("playersPanel"),
+        playersCountBadge: document.getElementById("playersCountBadge"),
+        addPlayerForm: document.getElementById("addPlayerForm"),
+        playerNameInput: document.getElementById("playerNameInput"),
+        playersEmptyState: document.getElementById("playersEmptyState"),
+        addSamplePlayersBtn: document.getElementById("addSamplePlayersBtn"),
+        playerList: document.getElementById("playerList"),
+        turnOrderSummary: document.getElementById("turnOrderSummary"),
+        shufflePlayersBtn: document.getElementById("shufflePlayersBtn"),
+        // Center stage
+        turnEyebrow: document.getElementById("turnEyebrow"),
+        turnPlayerName: document.getElementById("turnPlayerName"),
+        turnSubtext: document.getElementById("turnSubtext"),
+        spinHintText: document.getElementById("spinHintText"),
+        historyStrip: document.getElementById("historyStrip"),
+        // Sectors panel
+        sectorsPanel: document.getElementById("sectorsPanel"),
+        totalSlicesBadge: document.getElementById("totalSlicesBadge"),
+        sectorList: document.getElementById("sectorList"),
+        addSectorForm: document.getElementById("addSectorForm"),
+        newSectorLabelInput: document.getElementById("newSectorLabelInput"),
+        newSectorCountInput: document.getElementById("newSectorCountInput"),
+        sectorFooterInfo: document.getElementById("sectorFooterInfo"),
+        resetSectorsBtn: document.getElementById("resetSectorsBtn"),
+        // Modal
+        resultModal: document.getElementById("resultModal"),
+        resultAccentBar: document.getElementById("resultAccentBar"),
+        resultPlayerAvatar: document.getElementById("resultPlayerAvatar"),
+        resultPlayerName: document.getElementById("resultPlayerName"),
+        resultActionLabel: document.getElementById("resultActionLabel"),
+        resultInstruction: document.getElementById("resultInstruction"),
+        resultNextPreview: document.getElementById("resultNextPreview"),
+        confirmTurnBtn: document.getElementById("confirmTurnBtn"),
+        respinBtn: document.getElementById("respinBtn"),
+        toast: document.getElementById("toast")
+      };
+
+      const ctx = els.canvas.getContext("2d");
+
+      // Utilities
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function normalizeAngle(a) {
+        const tau = Math.PI * 2;
+        return ((a % tau) + tau) % tau;
+      }
+
+      function getInitials(name) {
+        const parts = name.trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return "?";
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+
+      function getContrastTextColor(hex) {
+        const clean = hex.replace("#", "");
+        if (clean.length !== 6) return "#f6efe6";
+        const r = parseInt(clean.slice(0, 2), 16) / 255;
+        const g = parseInt(clean.slice(2, 4), 16) / 255;
+        const b = parseInt(clean.slice(4, 6), 16) / 255;
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        return lum > 0.56 ? "#18120c" : "#faf5ee";
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        els.toast.textContent = message;
+        els.toast.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove("is-visible");
+        }, 2600);
+      }
+
+      // Persistence (safe fallback if storage is restricted)
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            players: state.players,
+            currentPlayerIndex: state.currentPlayerIndex,
+            sectors: state.sectors,
+            history: state.history.slice(0, 12),
+            soundEnabled: state.soundEnabled
+          }));
+        } catch (_) {
+          // Ignore storage errors in private/sandboxed environments
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.players)) {
+            state.players = parsed.players.filter(p => p && typeof p.name === "string" && p.name.trim());
+          }
+          if (typeof parsed.currentPlayerIndex === "number" && state.players.length > 0) {
+            state.currentPlayerIndex = Math.max(0, Math.min(parsed.currentPlayerIndex, state.players.length - 1));
+          }
+          if (Array.isArray(parsed.sectors) && parsed.sectors.length > 0) {
+            state.sectors = parsed.sectors
+              .filter(s => s && typeof s.label === "string")
+              .map((s, idx) => ({
+                id: s.id || uid("sec"),
+                label: s.label.trim() || `Action ${idx + 1}`,
+                count: Math.max(0, Math.min(20, parseInt(s.count, 10) || 0)),
+                color: typeof s.color === "string" ? s.color : SECTOR_PALETTE[idx % SECTOR_PALETTE.length]
+              }));
+          }
+          if (Array.isArray(parsed.history)) {
+            state.history = parsed.history.slice(0, 12);
+          }
+          if (typeof parsed.soundEnabled === "boolean") {
+            state.soundEnabled = parsed.soundEnabled;
+          }
+        } catch (_) {
+          // Ignore corrupt or blocked storage
+        }
+      }
+
+      // Build evenly interleaved slices from configured sectors
+      function buildExpandedSlices() {
+        const active = state.sectors
+          .filter(s => s.count > 0 && s.label.trim().length > 0)
+          .map(s => ({ sector: s, remaining: s.count }));
+
+        const total = active.reduce((sum, item) => sum + item.remaining, 0);
+        if (total === 0) {
+          expandedSlices = [];
+          return;
+        }
+
+        // Greedy max-remaining interleaving avoiding consecutive duplicates when possible
+        const result = [];
+        let lastId = null;
+        while (result.length < total) {
+          active.sort((a, b) => b.remaining - a.remaining);
+          let pick = active.find(item => item.remaining > 0 && item.sector.id !== lastId);
+          if (!pick) {
+            pick = active.find(item => item.remaining > 0);
+          }
+          if (!pick) break;
+          result.push(pick.sector);
+          pick.remaining -= 1;
+          lastId = pick.sector.id;
+        }
+
+        // If first and last are identical and we can swap to reduce seam adjacency, adjust subtly
+        if (result.length > 2 && result[0].id === result[result.length - 1].id) {
+          for (let i = 1; i < result.length - 1; i++) {
+            if (result[i].id !== result[0].id && result[i - 1].id !== result[result.length - 1].id && result[i + 1].id !== result[result.length - 1].id) {
+              const tmp = result[result.length - 1];
+              result[result.length - 1] = result[i];
+              result[i] = tmp;
+              break;
+            }
+          }
+        }
+
+        expandedSlices = result;
+      }
+
+      // Web Audio Synthesizer (100% standalone)
+      function ensureAudio() {
+        if (!state.soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTickSound(speedRatio = 0.5) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+
+        osc.type = "triangle";
+        const baseFreq = 580 + Math.min(1, speedRatio) * 340;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(170, now + 0.032);
+
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      }
+
+      function playWinSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "sine";
+          const start = now + i * 0.075;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.11, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.48);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(start);
+          osc.stop(start + 0.52);
+        });
+      }
+
+      // Compute which slice is directly under the 12 o'clock pointer (1.5 * PI)
+      function getSliceIndexAtPointer(rotation) {
+        const n = expandedSlices.length;
+        if (n === 0) return -1;
+        const sliceAngle = (Math.PI * 2) / n;
+        const pointerRad = 1.5 * Math.PI;
+        const localAngle = normalizeAngle(pointerRad - rotation);
+        return Math.floor(localAngle / sliceAngle) % n;
+      }
+
+      // Draw Roulette Canvas
+      function drawWheel() {
+        const size = els.canvas.width;
+        const cx = size / 2;
+        const cy = size / 2;
+        const outerRadius = size * 0.452;
+        const wheelRadius = size * 0.422;
+        const hubRadius = size * 0.118;
+
+        ctx.clearRect(0, 0, size, size);
+
+        // Outer mahogany & brass bezel
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerRadius, 0, Math.PI * 2);
+        const bezelGrad = ctx.createLinearGradient(cx - outerRadius, cy - outerRadius, cx + outerRadius, cy + outerRadius);
+        bezelGrad.addColorStop(0, "#4a3325");
+        bezelGrad.addColorStop(0.45, "#251814");
+        bezelGrad.addColorStop(1, "#3b261b");
+        ctx.fillStyle = bezelGrad;
+        ctx.fill();
+
+        // Outer brass trim ring
+        ctx.lineWidth = 6;
+        const trimGrad = ctx.createLinearGradient(0, 0, size, size);
+        trimGrad.addColorStop(0, "#f0ca75");
+        trimGrad.addColorStop(0.5, "#9c6c22");
+        trimGrad.addColorStop(1, "#e2b55a");
+        ctx.strokeStyle = trimGrad;
+        ctx.stroke();
+        ctx.restore();
+
+        const n = expandedSlices.length;
+        if (n === 0) {
+          // Empty wheel fallback
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, wheelRadius, 0, Math.PI * 2);
+          ctx.fillStyle = "#221a1c";
+          ctx.fill();
+          ctx.fillStyle = "#b0a296";
+          ctx.font = "600 28px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("Ajoutez au moins un secteur", cx, cy);
+          ctx.restore();
+          return;
+        }
+
+        const sliceAngle = (Math.PI * 2) / n;
+
+        // Draw slices
+        for (let i = 0; i < n; i++) {
+          const slice = expandedSlices[i];
+          const startA = wheelRotation + i * sliceAngle;
+          const endA = startA + sliceAngle;
+          const midA = startA + sliceAngle / 2;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, wheelRadius, startA, endA);
+          ctx.closePath();
+
+          // Radial lacquer shading
+          const sliceGrad = ctx.createRadialGradient(cx, cy, hubRadius * 0.7, cx, cy, wheelRadius);
+          sliceGrad.addColorStop(0, shadeHex(slice.color, -18));
+          sliceGrad.addColorStop(0.75, slice.color);
+          sliceGrad.addColorStop(1, shadeHex(slice.color, 10));
+          ctx.fillStyle = sliceGrad;
+          ctx.fill();
+
+          // Winning slice highlight
+          if (!isSpinning && i === winningSliceIndex && highlightPulse > 0.01) {
+            ctx.fillStyle = `rgba(255, 238, 190, ${0.22 * highlightPulse})`;
+            ctx.fill();
+          }
+
+          // Crisp brass divider line
+          ctx.strokeStyle = "rgba(243, 214, 152, 0.55)";
+          ctx.lineWidth = n > 16 ? 1.5 : 2.5;
+          ctx.stroke();
+
+          // Label text along radius
+          ctx.translate(cx, cy);
+          ctx.rotate(midA);
+
+          const textColor = getContrastTextColor(slice.color);
+          ctx.fillStyle = textColor;
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+
+          const maxTextWidth = wheelRadius - hubRadius - 42;
+          let fontSize = n <= 6 ? 34 : n <= 10 ? 28 : n <= 16 ? 22 : 17;
+          ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+
+          let labelText = slice.label.toUpperCase();
+          while (ctx.measureText(labelText).width > maxTextWidth && fontSize > 13) {
+            fontSize -= 1.5;
+            ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          }
+          if (ctx.measureText(labelText).width > maxTextWidth) {
+            while (labelText.length > 3 && ctx.measureText(labelText + "…").width > maxTextWidth) {
+              labelText = labelText.slice(0, -1);
+            }
+            labelText += "…";
+          }
+
+          ctx.shadowColor = textColor === "#18120c" ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.45)";
+          ctx.shadowBlur = 4;
+          ctx.fillText(labelText, wheelRadius - 26, 0);
+          ctx.restore();
+        }
+
+        // Inner subtle shadow ring around wheel perimeter
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, wheelRadius, 0, Math.PI * 2);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+        ctx.stroke();
+        ctx.restore();
+
+        // Rim brass pegs at each sector boundary
+        for (let i = 0; i < n; i++) {
+          const angle = wheelRotation + i * sliceAngle;
+          const px = cx + Math.cos(angle) * (wheelRadius + 13);
+          const py = cy + Math.sin(angle) * (wheelRadius + 13);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(px, py, n > 20 ? 4.2 : 5.6, 0, Math.PI * 2);
+          const pegGrad = ctx.createRadialGradient(px - 1.5, py - 1.5, 1, px, py, 6);
+          pegGrad.addColorStop(0, "#fff2c6");
+          pegGrad.addColorStop(0.55, "#d8a13f");
+          pegGrad.addColorStop(1, "#6f4b14");
+          ctx.fillStyle = pegGrad;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Central brass hub button
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, hubRadius + 8, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, hubRadius, 0, Math.PI * 2);
+        const hubGrad = ctx.createRadialGradient(cx - hubRadius * 0.3, cy - hubRadius * 0.3, 6, cx, cy, hubRadius);
+        hubGrad.addColorStop(0, "#f5d78c");
+        hubGrad.addColorStop(0.55, "#d49c3a");
+        hubGrad.addColorStop(1, "#855a16");
+        ctx.fillStyle = hubGrad;
+        ctx.fill();
+
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#f9e4ad";
+        ctx.stroke();
+
+        // Recessed inner ring on hub
+        ctx.beginPath();
+        ctx.arc(cx, cy, hubRadius * 0.82, 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(42, 26, 8, 0.45)";
+        ctx.stroke();
+
+        // Center text
+        ctx.fillStyle = "#1c1309";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = `800 ${isSpinning ? 22 : 25}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.fillText(isSpinning ? "•••" : "LANCER", cx, cy + 1);
+        ctx.restore();
+
+        // Top 12 o'clock articulated pointer / clapper
+        ctx.save();
+        const pivotX = cx;
+        const pivotY = cy - outerRadius - 6;
+        ctx.translate(pivotX, pivotY);
+        ctx.rotate(pointerAngle);
+
+        ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 5;
+
+        // Pointer blade
+        ctx.beginPath();
+        ctx.moveTo(-22, -6);
+        ctx.lineTo(22, -6);
+        ctx.lineTo(0, 56);
+        ctx.closePath();
+        const ptrGrad = ctx.createLinearGradient(-20, 0, 20, 52);
+        ptrGrad.addColorStop(0, "#f5d484");
+        ptrGrad.addColorStop(0.5, "#d79f3b");
+        ptrGrad.addColorStop(1, "#9a6819");
+        ctx.fillStyle = ptrGrad;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#2b1c0b";
+        ctx.stroke();
+
+        // Crimson jewel inset
+        ctx.shadowColor = "transparent";
+        ctx.beginPath();
+        ctx.arc(0, 12, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#b5283a";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#f5d484";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function shadeHex(hex, percent) {
+        const clean = hex.replace("#", "");
+        if (clean.length !== 6) return hex;
+        const num = parseInt(clean, 16);
+        const amt = Math.round(2.55 * percent);
+        const r = Math.max(0, Math.min(255, (num >> 16) + amt));
+        const g = Math.max(0, Math.min(255, ((num >> 8) & 0xff) + amt));
+        const b = Math.max(0, Math.min(255, (num & 0xff) + amt));
+        return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+      }
+
+      // Confetti celebration
+      let confettiParticles = [];
+      let confettiFrame = null;
+
+      function launchConfetti(accentColor) {
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          return;
+        }
+        const c = els.confettiCanvas;
+        const cctx = c.getContext("2d");
+        c.width = window.innerWidth;
+        c.height = window.innerHeight;
+
+        const colors = [accentColor, "#e9bb62", "#f6efe6", "#d9a441", shadeHex(accentColor, 20)];
+        confettiParticles = Array.from({ length: 70 }, () => {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 3 + Math.random() * 8;
+          return {
+            x: c.width / 2,
+            y: c.height * 0.44,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 4,
+            w: 6 + Math.random() * 6,
+            h: 4 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.25,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1
+          };
+        });
+
+        cancelAnimationFrame(confettiFrame);
+        function step() {
+          cctx.clearRect(0, 0, c.width, c.height);
+          let alive = false;
+          for (const p of confettiParticles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.22;
+            p.vx *= 0.985;
+            p.rot += p.vrot;
+            p.life -= 0.014;
+            if (p.life > 0) {
+              alive = true;
+              cctx.save();
+              cctx.globalAlpha = Math.max(0, p.life);
+              cctx.translate(p.x, p.y);
+              cctx.rotate(p.rot);
+              cctx.fillStyle = p.color;
+              cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+              cctx.restore();
+            }
+          }
+          if (alive) {
+            confettiFrame = requestAnimationFrame(step);
+          } else {
+            cctx.clearRect(0, 0, c.width, c.height);
+          }
+        }
+        confettiFrame = requestAnimationFrame(step);
+      }
+
+      // Spin Logic
+      function startSpin() {
+        if (isSpinning) return;
+
+        if (state.players.length === 0) {
+          showToast("Ajoutez d'abord au moins un joueur !");
+          openDrawer("players");
+          setTimeout(() => els.playerNameInput.focus(), 120);
+          return;
+        }
+
+        if (expandedSlices.length === 0) {
+          showToast("Configurez au moins un secteur actif sur la roue !");
+          openDrawer("sectors");
+          return;
+        }
+
+        ensureAudio();
+        isSpinning = true;
+        winningSliceIndex = -1;
+        highlightPulse = 0;
+        els.spinWheelBtn.disabled = true;
+        updateTurnBanner();
+
+        const n = expandedSlices.length;
+        const sliceAngle = (Math.PI * 2) / n;
+
+        // Pick a fair random slice uniformly among expanded slices
+        const targetSlice = Math.floor(Math.random() * n);
+        // Safe interior offset so it never stops ambiguously on a divider peg
+        const safeMargin = 0.16;
+        const offsetWithinSlice = (safeMargin + Math.random() * (1 - safeMargin * 2)) * sliceAngle;
+
+        // Compute desired final rotation mod 2*PI so targetSlice + offset is at 1.5*PI
+        const desiredMod = normalizeAngle(1.5 * Math.PI - (targetSlice * sliceAngle + offsetWithinSlice));
+        const currentMod = normalizeAngle(wheelRotation);
+        let deltaMod = desiredMod - currentMod;
+        if (deltaMod < 0) deltaMod += Math.PI * 2;
+
+        const extraTurns = 5 + Math.floor(Math.random() * 4); // 5 to 8 full spins
+        const totalDelta = extraTurns * Math.PI * 2 + deltaMod;
+        const startRotation = wheelRotation;
+        const duration = 4300 + Math.random() * 1100; // 4.3s - 5.4s
+        const startTime = performance.now();
+
+        lastTickSlice = getSliceIndexAtPointer(wheelRotation);
+
+        function easeOutQuint(t) {
+          return 1 - Math.pow(1 - t, 5);
+        }
+
+        function animate(now) {
+          const elapsed = now - startTime;
+          const t = Math.min(1, elapsed / duration);
+          const eased = easeOutQuint(t);
+          const prevRot = wheelRotation;
+          wheelRotation = startRotation + totalDelta * eased;
+
+          // Estimate angular speed for tick pitch & clapper deflection
+          const angularDelta = Math.abs(wheelRotation - prevRot);
+          const currentSlice = getSliceIndexAtPointer(wheelRotation);
+          if (currentSlice !== lastTickSlice) {
+            lastTickSlice = currentSlice;
+            const speedRatio = Math.min(1, angularDelta * 8);
+            pointerAngle = -0.34 - speedRatio * 0.18;
+            pointerVelocity = 0;
+            playTickSound(speedRatio);
+          }
+
+          // Spring-back physics for the pointer needle
+          pointerVelocity += (0 - pointerAngle) * 0.32;
+          pointerVelocity *= 0.68;
+          pointerAngle += pointerVelocity;
+
+          drawWheel();
+
+          if (t < 1) {
+            requestAnimationFrame(animate);
+          } else {
+            wheelRotation = normalizeAngle(wheelRotation);
+            pointerAngle = 0;
+            pointerVelocity = 0;
+            isSpinning = false;
+            els.spinWheelBtn.disabled = false;
+
+            const landedIndex = getSliceIndexAtPointer(wheelRotation);
+            winningSliceIndex = landedIndex;
+            const winningSector = expandedSlices[landedIndex];
+
+            playWinSound();
+            animateWinPulse();
+            onSpinComplete(winningSector);
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      function animateWinPulse() {
+        const start = performance.now();
+        function pulse(now) {
+          const elapsed = now - start;
+          if (elapsed > 1400 || isSpinning) {
+            highlightPulse = 0;
+            drawWheel();
+            return;
+          }
+          highlightPulse = 0.5 + 0.5 * Math.sin((elapsed / 180) * Math.PI);
+          drawWheel();
+          requestAnimationFrame(pulse);
+        }
+        requestAnimationFrame(pulse);
+      }
+
+      function onSpinComplete(sector) {
+        const player = state.players[state.currentPlayerIndex];
+        if (!player || !sector) return;
+
+        player.spins = (player.spins || 0) + 1;
+        state.history.unshift({
+          id: uid("hist"),
+          playerName: player.name,
+          sectorLabel: sector.label,
+          sectorColor: sector.color
+        });
+        if (state.history.length > 12) {
+          state.history.length = 12;
+        }
+
+        saveState();
+        renderPlayers();
+        renderHistory();
+        updateTurnBanner();
+        launchConfetti(sector.color);
+        openResultModal(player, sector);
+      }
+
+      // Result Modal
+      function openResultModal(player, sector) {
+        els.resultAccentBar.style.background = sector.color;
+        els.resultPlayerAvatar.style.background = player.color;
+        els.resultPlayerAvatar.textContent = getInitials(player.name);
+        els.resultPlayerName.textContent = player.name;
+        els.resultActionLabel.textContent = sector.label;
+        els.resultActionLabel.style.color = "#f6efe6";
+        els.resultInstruction.textContent = `${player.name} doit effectuer « ${sector.label} » maintenant.`;
+
+        if (state.players.length > 1) {
+          const nextIdx = (state.currentPlayerIndex + 1) % state.players.length;
+          els.resultNextPreview.textContent = `Prochain joueur : ${state.players[nextIdx].name}`;
+          els.confirmTurnBtn.textContent = `Action effectuée — Au tour de ${state.players[nextIdx].name} →`;
+        } else {
+          els.resultNextPreview.textContent = "Mode solo (ajoutez d'autres joueurs pour jouer à tour de rôle)";
+          els.confirmTurnBtn.textContent = "Action effectuée — Continuer";
+        }
+
+        els.resultModal.classList.add("is-open");
+        setTimeout(() => els.confirmTurnBtn.focus(), 60);
+      }
+
+      function closeResultModal(advanceTurn) {
+        els.resultModal.classList.remove("is-open");
+        if (advanceTurn && state.players.length > 0) {
+          state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
+          saveState();
+          renderPlayers();
+          updateTurnBanner();
+        }
+      }
+
+      // Rendering UI
+      function updateTurnBanner() {
+        const count = state.players.length;
+        if (count === 0) {
+          els.turnEyebrow.textContent = "Configuration";
+          els.turnPlayerName.textContent = "Déclarez vos joueurs";
+          els.turnSubtext.textContent = "Ajoutez au moins un joueur pour commencer la partie";
+          els.spinHintText.textContent = "Déclarez les joueurs dans le panneau de gauche, puis cliquez sur la roue";
+          return;
+        }
+
+        const current = state.players[state.currentPlayerIndex];
+        if (isSpinning) {
+          els.turnEyebrow.textContent = "La roue tourne…";
+          els.turnPlayerName.textContent = current.name;
+          els.turnSubtext.textContent = "Suspens en cours !";
+          els.spinHintText.textContent = "Bonne chance…";
+          return;
+        }
+
+        els.turnEyebrow.textContent = "C'est au tour de";
+        els.turnPlayerName.textContent = current.name;
+        if (count > 1) {
+          const next = state.players[(state.currentPlayerIndex + 1) % count];
+          els.turnSubtext.textContent = `Suivant : ${next.name}`;
+        } else {
+          els.turnSubtext.textContent = "Ajoutez d'autres joueurs pour alterner les tours";
+        }
+        els.spinHintText.textContent = `Cliquez sur la roulette pour lancer le tour de ${current.name} (ou touche Espace)`;
+      }
+
+      function renderPlayers() {
+        const count = state.players.length;
+        els.playersCountBadge.textContent = count;
+        els.mobilePlayersCount.textContent = count;
+        els.playersEmptyState.style.display = count === 0 ? "flex" : "none";
+        els.shufflePlayersBtn.style.display = count >= 2 ? "inline-flex" : "none";
+
+        if (count === 0) {
+          els.turnOrderSummary.textContent = "Aucun joueur déclaré";
+        } else {
+          const current = state.players[state.currentPlayerIndex];
+          els.turnOrderSummary.textContent = `Tour ${state.currentPlayerIndex + 1}/${count} · ${current.name}`;
+        }
+
+        els.playerList.innerHTML = "";
+        state.players.forEach((player, idx) => {
+          const li = document.createElement("li");
+          li.className = "player-item" + (idx === state.currentPlayerIndex ? " is-active" : "");
+
+          const avatar = document.createElement("div");
+          avatar.className = "player-avatar";
+          avatar.style.background = player.color;
+          avatar.textContent = getInitials(player.name);
+
+          const info = document.createElement("div");
+          info.className = "player-info";
+          info.title = "Cliquer pour donner la main à ce joueur";
+          info.addEventListener("click", () => {
+            if (isSpinning) return;
+            state.currentPlayerIndex = idx;
+            saveState();
+            renderPlayers();
+            updateTurnBanner();
+          });
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "player-name";
+          nameEl.textContent = player.name;
+
+          const meta = document.createElement("div");
+          meta.className = "player-meta";
+          if (idx === state.currentPlayerIndex) {
+            const tag = document.createElement("span");
+            tag.className = "turn-tag";
+            tag.textContent = "En train de jouer";
+            meta.appendChild(tag);
+            const sep = document.createElement("span");
+            sep.textContent = "·";
+            meta.appendChild(sep);
+          }
+          const spinsSpan = document.createElement("span");
+          const sCount = player.spins || 0;
+          spinsSpan.textContent = sCount <= 1 ? `${sCount} tour` : `${sCount} tours`;
+          meta.appendChild(spinsSpan);
+
+          info.appendChild(nameEl);
+          info.appendChild(meta);
+
+          const actions = document.createElement("div");
+          actions.className = "player-actions";
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "small-icon-btn danger";
+          removeBtn.setAttribute("aria-label", `Retirer ${player.name}`);
+          removeBtn.title = "Retirer ce joueur";
+          removeBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+          removeBtn.addEventListener("click", () => removePlayer(player.id));
+
+          actions.appendChild(removeBtn);
+
+          li.appendChild(avatar);
+          li.appendChild(info);
+          li.appendChild(actions);
+          els.playerList.appendChild(li);
+        });
+      }
+
+      function renderSectors() {
+        buildExpandedSlices();
+        const total = expandedSlices.length;
+        els.totalSlicesBadge.textContent = total;
+        els.mobileSectorsCount.textContent = total;
+        els.sectorFooterInfo.textContent = total <= 1 ? `${total} case sur la roue` : `${total} cases sur la roue`;
+
+        els.sectorList.innerHTML = "";
+        state.sectors.forEach((sector) => {
+          const card = document.createElement("div");
+          card.className = "sector-card";
+
+          const top = document.createElement("div");
+          top.className = "sector-top";
+
+          const swatchWrap = document.createElement("label");
+          swatchWrap.className = "color-swatch-wrap";
+          swatchWrap.title = "Changer la couleur du secteur";
+
+          const colorInput = document.createElement("input");
+          colorInput.type = "color";
+          colorInput.className = "color-swatch-input";
+          colorInput.value = sector.color;
+          colorInput.setAttribute("aria-label", `Couleur pour ${sector.label}`);
+
+          const swatchVisual = document.createElement("div");
+          swatchVisual.className = "color-swatch-visual";
+          swatchVisual.style.background = sector.color;
+
+          colorInput.addEventListener("input", (e) => {
+            sector.color = e.target.value;
+            swatchVisual.style.background = sector.color;
+            saveState();
+            drawWheel();
+          });
+
+          swatchWrap.appendChild(colorInput);
+          swatchWrap.appendChild(swatchVisual);
+
+          const labelInput = document.createElement("input");
+          labelInput.type = "text";
+          labelInput.className = "sector-label-input";
+          labelInput.value = sector.label;
+          labelInput.maxLength = 24;
+          labelInput.placeholder = "Libellé…";
+          labelInput.setAttribute("aria-label", "Libellé du secteur");
+          labelInput.addEventListener("input", (e) => {
+            sector.label = e.target.value;
+            buildExpandedSlices();
+            updateSectorCountsDisplay();
+            saveState();
+            drawWheel();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "small-icon-btn danger";
+          delBtn.title = "Supprimer ce secteur";
+          delBtn.setAttribute("aria-label", `Supprimer ${sector.label}`);
+          delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>`;
+          delBtn.addEventListener("click", () => deleteSector(sector.id));
+
+          top.appendChild(swatchWrap);
+          top.appendChild(labelInput);
+          top.appendChild(delBtn);
+
+          const bottom = document.createElement("div");
+          bottom.className = "sector-bottom";
+
+          const odds = document.createElement("span");
+          odds.className = "sector-odds";
+          odds.dataset.sectorOdds = sector.id;
+          const pct = total > 0 ? Math.round((sector.count / total) * 100) : 0;
+          odds.textContent = `${pct}% de chance`;
+
+          const stepper = document.createElement("div");
+          stepper.className = "stepper";
+
+          const minusBtn = document.createElement("button");
+          minusBtn.type = "button";
+          minusBtn.className = "stepper-btn";
+          minusBtn.textContent = "−";
+          minusBtn.setAttribute("aria-label", `Réduire le nombre de ${sector.label}`);
+
+          const numInput = document.createElement("input");
+          numInput.type = "number";
+          numInput.className = "stepper-input";
+          numInput.min = "0";
+          numInput.max = "20";
+          numInput.value = String(sector.count);
+          numInput.setAttribute("aria-label", `Nombre de cases ${sector.label}`);
+
+          const plusBtn = document.createElement("button");
+          plusBtn.type = "button";
+          plusBtn.className = "stepper-btn";
+          plusBtn.textContent = "+";
+          plusBtn.setAttribute("aria-label", `Augmenter le nombre de ${sector.label}`);
+
+          function setCount(nextVal) {
+            if (isSpinning) return;
+            const clamped = Math.max(0, Math.min(20, nextVal));
+            sector.count = clamped;
+            numInput.value = String(clamped);
+            buildExpandedSlices();
+            updateSectorCountsDisplay();
+            saveState();
+            drawWheel();
+          }
+
+          minusBtn.addEventListener("click", () => setCount(sector.count - 1));
+          plusBtn.addEventListener("click", () => setCount(sector.count + 1));
+          numInput.addEventListener("change", () => {
+            const parsed = parseInt(numInput.value, 10);
+            setCount(Number.isNaN(parsed) ? 0 : parsed);
+          });
+
+          stepper.appendChild(minusBtn);
+          stepper.appendChild(numInput);
+          stepper.appendChild(plusBtn);
+
+          bottom.appendChild(odds);
+          bottom.appendChild(stepper);
+
+          card.appendChild(top);
+          card.appendChild(bottom);
+          els.sectorList.appendChild(card);
+        });
+
+        drawWheel();
+      }
+
+      function updateSectorCountsDisplay() {
+        const total = expandedSlices.length;
+        els.totalSlicesBadge.textContent = total;
+        els.mobileSectorsCount.textContent = total;
+        els.sectorFooterInfo.textContent = total <= 1 ? `${total} case sur la roue` : `${total} cases sur la roue`;
+
+        state.sectors.forEach((sector) => {
+          const el = els.sectorList.querySelector(`[data-sector-odds="${sector.id}"]`);
+          if (el) {
+            const pct = total > 0 && sector.label.trim() ? Math.round((sector.count / total) * 100) : 0;
+            el.textContent = `${pct}% de chance`;
+          }
+        });
+      }
+
+      function renderHistory() {
+        els.historyStrip.innerHTML = "";
+        state.history.slice(0, 6).forEach((entry) => {
+          const chip = document.createElement("span");
+          chip.className = "history-chip";
+
+          const dot = document.createElement("span");
+          dot.className = "history-dot";
+          dot.style.background = entry.sectorColor;
+
+          const text = document.createElement("span");
+          text.innerHTML = `<strong>${escapeHtml(entry.playerName)}</strong> · ${escapeHtml(entry.sectorLabel)}`;
+
+          chip.appendChild(dot);
+          chip.appendChild(text);
+          els.historyStrip.appendChild(chip);
+        });
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // Player Actions
+      function addPlayer(rawName) {
+        const name = rawName.trim();
+        if (!name) return;
+        const color = AVATAR_COLORS[state.players.length % AVATAR_COLORS.length];
+        state.players.push({
+          id: uid("pl"),
+          name,
+          color,
+          spins: 0
+        });
+        saveState();
+        renderPlayers();
+        updateTurnBanner();
+      }
+
+      function removePlayer(playerId) {
+        if (isSpinning) return;
+        const idx = state.players.findIndex(p => p.id === playerId);
+        if (idx === -1) return;
+        state.players.splice(idx, 1);
+        if (state.players.length === 0) {
+          state.currentPlayerIndex = 0;
+        } else if (idx < state.currentPlayerIndex) {
+          state.currentPlayerIndex -= 1;
+        } else if (state.currentPlayerIndex >= state.players.length) {
+          state.currentPlayerIndex = 0;
+        }
+        saveState();
+        renderPlayers();
+        updateTurnBanner();
+      }
+
+      function shufflePlayers() {
+        if (isSpinning || state.players.length < 2) return;
+        for (let i = state.players.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [state.players[i], state.players[j]] = [state.players[j], state.players[i]];
+        }
+        state.currentPlayerIndex = 0;
+        saveState();
+        renderPlayers();
+        updateTurnBanner();
+        showToast("Ordre des joueurs mélangé");
+      }
+
+      // Sector Actions
+      function addSector(labelRaw, countRaw) {
+        if (isSpinning) return;
+        const label = labelRaw.trim();
+        if (!label) {
+          showToast("Indiquez un libellé pour le secteur");
+          return;
+        }
+        const count = Math.max(1, Math.min(20, parseInt(countRaw, 10) || 1));
+        const usedColors = new Set(state.sectors.map(s => s.color.toLowerCase()));
+        const nextColor = SECTOR_PALETTE.find(c => !usedColors.has(c.toLowerCase())) || SECTOR_PALETTE[state.sectors.length % SECTOR_PALETTE.length];
+
+        state.sectors.push({
+          id: uid("sec"),
+          label,
+          count,
+          color: nextColor
+        });
+        saveState();
+        renderSectors();
+      }
+
+      function deleteSector(sectorId) {
+        if (isSpinning) return;
+        if (state.sectors.length <= 1) {
+          showToast("Gardez au moins un secteur sur la roue");
+          return;
+        }
+        state.sectors = state.sectors.filter(s => s.id !== sectorId);
+        saveState();
+        renderSectors();
+      }
+
+      function resetSectors() {
+        if (isSpinning) return;
+        state.sectors = DEFAULT_SECTORS.map(s => ({ ...s, id: uid("sec") }));
+        saveState();
+        renderSectors();
+        showToast("Secteurs par défaut rétablis");
+      }
+
+      // Responsive Drawer Management
+      function openDrawer(which) {
+        if (window.innerWidth > 1120) return;
+        closeDrawers();
+        els.drawerBackdrop.classList.add("is-open");
+        if (which === "players") {
+          els.playersPanel.classList.add("is-open");
+        } else if (which === "sectors") {
+          els.sectorsPanel.classList.add("is-open");
+        }
+      }
+
+      function closeDrawers() {
+        els.playersPanel.classList.remove("is-open");
+        els.sectorsPanel.classList.remove("is-open");
+        els.drawerBackdrop.classList.remove("is-open");
+      }
+
+      function updateSoundButton() {
+        els.soundToggleBtn.setAttribute("aria-pressed", String(state.soundEnabled));
+        els.soundIconOn.style.display = state.soundEnabled ? "block" : "none";
+        els.soundIconOff.style.display = state.soundEnabled ? "none" : "block";
+      }
+
+      // Event Bindings
+      els.addPlayerForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        addPlayer(els.playerNameInput.value);
+        els.playerNameInput.value = "";
+        els.playerNameInput.focus();
+      });
+
+      els.addSamplePlayersBtn.addEventListener("click", () => {
+        ["Ema", "Lucas", "Chloé", "Théo"].forEach(addPlayer);
+        showToast("4 joueurs ajoutés !");
+      });
+
+      els.shufflePlayersBtn.addEventListener("click", shufflePlayers);
+
+      els.addSectorForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        addSector(els.newSectorLabelInput.value, els.newSectorCountInput.value);
+        els.newSectorLabelInput.value = "";
+        els.newSectorCountInput.value = "2";
+        els.newSectorLabelInput.focus();
+      });
+
+      els.resetSectorsBtn.addEventListener("click", resetSectors);
+
+      els.spinWheelBtn.addEventListener("click", startSpin);
+
+      els.confirmTurnBtn.addEventListener("click", () => closeResultModal(true));
+      els.respinBtn.addEventListener("click", () => {
+        closeResultModal(false);
+        startSpin();
+      });
+
+      els.resultModal.addEventListener("click", (e) => {
+        if (e.target === els.resultModal) {
+          closeResultModal(true);
+        }
+      });
+
+      els.openPlayersBtn.addEventListener("click", () => openDrawer("players"));
+      els.openSectorsBtn.addEventListener("click", () => openDrawer("sectors"));
+      els.drawerBackdrop.addEventListener("click", closeDrawers);
+      document.querySelectorAll("[data-close-drawer]").forEach(btn => {
+        btn.addEventListener("click", closeDrawers);
+      });
+
+      els.focusModeBtn.addEventListener("click", () => {
+        const next = !document.body.classList.contains("focus-mode");
+        document.body.classList.toggle("focus-mode", next);
+        els.focusModeBtn.setAttribute("aria-pressed", String(next));
+      });
+
+      els.soundToggleBtn.addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        updateSoundButton();
+        saveState();
+      });
+
+      // Keyboard shortcuts (Space to spin, Escape to close modals/drawers)
+      window.addEventListener("keydown", (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : "";
+        const isTyping = tag === "INPUT" || tag === "TEXTAREA";
+
+        if (e.key === "Escape") {
+          if (els.resultModal.classList.contains("is-open")) {
+            closeResultModal(true);
+          } else {
+            closeDrawers();
+          }
+          return;
+        }
+
+        if (e.code === "Space" && !isTyping) {
+          if (els.resultModal.classList.contains("is-open")) {
+            e.preventDefault();
+            closeResultModal(true);
+          } else if (!isSpinning) {
+            e.preventDefault();
+            startSpin();
+          }
+        }
+      });
+
+      // Initial Boot
+      loadState();
+      updateSoundButton();
+      renderPlayers();
+      renderSectors();
+      renderHistory();
+      updateTurnBanner();
+    })();
+  </script>
+</body>
+</html>
